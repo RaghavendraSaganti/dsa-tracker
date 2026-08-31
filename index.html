@@ -270,6 +270,48 @@
   .heat-cell.l3{ background: var(--teal); }
   .section-label{ font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-soft); margin: 26px 0 10px; }
 
+  /* ---------- Track compare ---------- */
+  .tc-row{ margin-bottom:14px; }
+  .tc-head{ display:flex; justify-content:space-between; font-family:'IBM Plex Mono',monospace; font-size:12px; margin-bottom:5px; }
+  .tc-head .tname{ font-weight:600; }
+  .tc-head .tmeta{ color:var(--ink-soft); font-size:11px; }
+  .tc-track{ display:flex; height:14px; border-radius:7px; overflow:hidden; background:var(--grid); }
+  .tc-seg{ height:100%; }
+  .tc-seg.due{ background: var(--red); }
+  .tc-seg.upcoming{ background: var(--amber); }
+  .tc-seg.strong{ background: var(--teal); }
+  .tc-legend{ display:flex; gap:12px; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--ink-soft); margin-top:8px; }
+  .tc-legend span{ display:inline-flex; align-items:center; gap:4px; }
+  .tc-legend .dot{ width:7px; height:7px; border-radius:50%; display:inline-block; }
+
+  /* ---------- Consistency / milestones ---------- */
+  .consistency-box{
+    background: var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px;
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;
+  }
+  .cons-nums{ display:flex; gap:22px; }
+  .cons-nums .cn{ text-align:left; }
+  .cons-nums .cn .v{ font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:700; }
+  .cons-nums .cn .l{ font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); }
+  .milestone-row{ display:flex; gap:6px; flex-wrap:wrap; }
+  .milestone-pill{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; font-weight:600; padding:4px 10px; border-radius:12px;
+    background: var(--grid); color: var(--ink-soft); border:1px solid transparent;
+  }
+  .milestone-pill.hit{ background: var(--teal-soft); color: var(--teal); border-color: var(--teal); }
+
+  /* ---------- Weekly rhythm ---------- */
+  .weekly-rhythm{ display:flex; gap:8px; align-items:flex-end; height:90px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .wr-col{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:5px; }
+  .wr-bar-track{ flex:1; width:100%; display:flex; align-items:flex-end; }
+  .wr-bar-fill{ width:100%; background: var(--teal); border-radius:3px 3px 0 0; min-height:2px; }
+  .wr-pct{ font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--ink-soft); }
+  .wr-day{ font-family:'IBM Plex Mono',monospace; font-size:10px; font-weight:600; color:var(--ink-soft); }
+
+  /* ---------- Review trend ---------- */
+  .trend-box{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .trend-box svg{ display:block; width:100%; height:auto; }
+
   /* ---------- Backup ---------- */
   footer{ text-align:center; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft); margin-top: 50px; }
   .reset-link{ color:var(--ink-soft); cursor:pointer; text-decoration:underline; }
@@ -358,10 +400,14 @@
         <label for="inUrl" id="urlLabel">Link</label>
         <input type="url" id="inUrl" placeholder="">
       </div>
-      <div class="field">
+      <div class="field" id="moduleTextField">
         <label for="inModule" id="moduleLabel">Module / topic</label>
         <input type="text" id="inModule" list="moduleList" placeholder="">
         <datalist id="moduleList"></datalist>
+      </div>
+      <div class="field" id="moduleSelectField" style="display:none;">
+        <label for="inModuleSelect">Module / topic</label>
+        <select id="inModuleSelect"></select>
       </div>
       <div class="field" id="diffField">
         <label>Difficulty</label>
@@ -374,6 +420,10 @@
 
       <!-- DSA / LLD shared detail fields -->
       <div id="stdDetailFields">
+        <div class="field" id="sourceField" style="display:none;">
+          <label for="inSource" id="sourceLabel">Source</label>
+          <input type="text" id="inSource" placeholder="">
+        </div>
         <div class="field" id="notesField" style="display:none;">
           <label for="inNotes" id="notesLabel">Key idea, in your own words</label>
           <textarea id="inNotes" placeholder=""></textarea>
@@ -427,6 +477,9 @@
 
   <!-- PROGRESS TAB -->
   <div class="panel" id="panel-progress">
+    <div class="section-label" style="margin-top:0;">Across your tracks</div>
+    <div id="trackCompare"></div>
+
     <div class="pace-box">
       <div class="section-label" style="margin-top:0;" id="paceTitle">Pace</div>
       <div class="pace-inputs">
@@ -441,6 +494,16 @@
       </div>
       <div class="pace-readout" id="paceReadout"></div>
     </div>
+
+    <div class="section-label">Consistency</div>
+    <div id="consistencyBox"></div>
+
+    <div class="section-label">Which days you actually show up (last 12 weeks)</div>
+    <div id="weeklyRhythm"></div>
+
+    <div class="section-label" id="trendLabel">Reviews per day, last 28 days</div>
+    <div id="reviewTrend"></div>
+
     <div class="section-label">By module</div>
     <div id="moduleProgress"></div>
     <div class="section-label">Last 100 days of revision activity (all tracks)</div>
@@ -463,10 +526,51 @@
   const STORAGE_KEY = 'interview-prep-tracker-state';
   const DAY_MS = 86400000;
   const LEECH_THRESHOLD = 4;
+  const API_BASE = 'https://mwkfh6i327.execute-api.ap-south-1.amazonaws.com';
+  const AUTH_TOKEN = 'aFSXUQofDV4GIe3lnfDLoyL0vRE96L47';
 
   const DSA_MODULES = ['Introduction','Warm Up','Time/Space Complexity','Arrays - Easy/Medium','Recursion - Easy/Medium','Searching & Sorting - Easy/Medium','Linked List - Easy/Medium','Strings - Easy/Medium','Stack and Queues','Binary Search Algorithm','Two Pointers & Sliding Window','Binary Tree','Binary Search Tree','Heap / Priority Queue','Hashing','Backtracking','Greedy Algorithm','Dynamic Programming','Graphs','Tries','Searching & Sorting - Advanced','DP and Arrays - Advanced','Strings - Advanced','Bonus'];
 
-  const LLD_MODULES = ['SOLID Principles','Design Patterns - Creational','Design Patterns - Structural','Design Patterns - Behavioral','UML Basics','Parking Lot','Elevator System','Tic-Tac-Toe','Chess Game','Library Management System','Splitwise / Expense Sharing','Movie Ticket Booking','Rate Limiter','Vending Machine','LRU Cache Design','Snake and Ladder','Logging Framework','Food Delivery App','Cab Booking System'];
+  const LLD_MODULES = [
+    // OOP Fundamentals
+    'Java Basics','What is OOP','Classes and Objects','Attributes and Methods','Constructors',
+    // Core OOP Principles
+    'Encapsulation','Access Modifiers','Inheritance','Polymorphism',
+    // Advanced OOP Features
+    'Abstraction','Interfaces','Static Keyword','Inner Classes',
+    // Relationships & Object Behaviour
+    'Association, Aggregation, Composition','Object Cloning',
+    // Advanced Programming in OOP
+    'Exception Handling (Java)','Generics','File Handling',
+    // OOP Design & Lifecycle
+    'Design Principles (General)','Object Lifecycle',
+    // LLD / OOD Interview Introduction
+    'Introduction to Low Level Design','Software Design Principles','What is an OOD Interview','Framework for the OOD Interview',
+    // SOLID
+    'Single Responsibility Principle','Open Closed Principle','Liskov Substitution Principle','Interface Segregation Principle','Dependency Inversion Principle',
+    // UML
+    'UML Basics','Class UML Diagrams',
+    // Creational Patterns
+    'Introduction to Design Patterns','Singleton Pattern','Factory Method Pattern','Builder Pattern','Abstract Factory Pattern','Prototype Pattern',
+    // Structural Patterns
+    'Adapter Pattern','Decorator Pattern','Facade Pattern','Composite Pattern','Proxy Pattern','Bridge Pattern','Flyweight Pattern',
+    // Behavioural Patterns
+    'Iterator Pattern','Observer Pattern','Strategy Pattern','Command Pattern','Template Method Pattern','State Pattern','Chain of Responsibility Pattern','Visitor Pattern','Mediator Pattern','Memento Pattern',
+    // Multithreading & Concurrency
+    'Multithreading and Concurrency','Creating and Managing Threads','Thread Pools and Executors','Thread Safety and Synchronization','Locks and Synchronization Mechanisms','Deadlock and Prevention Techniques','Producer Consumer Problem',
+    // Dependency Injection
+    'Dependency Injection',
+    // Exceptions & Resilience (LLD-specific)
+    'Exception Handling (LLD)','Building Resilient Systems',
+    // Best Practices in LLD
+    'All About APIs','Database Design and Integration','How to Approach an LLD Interview',
+    // Case Studies — in both Striver and ByteByteGo
+    'Parking Lot','Vending Machine','Elevator System','ATM Machine',
+    // Case Studies — Striver only
+    'Logging Framework','Traffic Signal System','Task Management System','PubSub System','Hotel Management System','Digital Wallet','Ride Booking App','Music Streaming Platform',
+    // Case Studies — ByteByteGo only
+    'Movie Ticket Booking System','Unix File Search System','Grocery Store System','Tic-Tac-Toe Game','Blackjack Game','Shipping Locker System','Restaurant Management System'
+  ];
 
   const SD_MODULES = ['Scalability Basics','Load Balancing','Caching','CDN','Database Sharding','SQL vs NoSQL','Consistent Hashing','CAP Theorem','Replication (DDIA)','Partitioning (DDIA)','Consensus - Raft/Paxos (DDIA)','Isolation Levels & Transactions (DDIA)','Message Queues','Rate Limiter Design','Unique ID Generator','URL Shortener','Web Crawler','Notification System','News Feed System','Chat System','Video Streaming','Search Autocomplete','API Gateway','Microservices Basics'];
 
@@ -491,6 +595,8 @@
       titlePhConcept:'e.g. Single Responsibility Principle',
       patternLabel:'Pattern / principle used', patternPh:'e.g. Strategy pattern, SRP',
       complexityLabel:'Key classes / interfaces', complexityPh:'e.g. ParkingLot, Spot, Vehicle, Ticket',
+      showSource: true, sourceLabel: 'Source (course + video/chapter)', sourcePh: 'e.g. Striver LLD — Singleton Design Pattern, or ByteByteGo Ch.4',
+      moduleAsDropdown: true,
       note: 'Source: TUF Machine Coding + Alex Xu LLD volume. Revision = can you still sketch the class structure and name the pattern.'
     },
     'system-design': {
@@ -515,45 +621,168 @@
   let editingId = null;
   let revealedSet = new Set();
   let ready = false;
+  let stateVersion = 0;   // server item version this client last saw (optimistic concurrency)
+  let dirty = false;      // local changes that failed to reach the server
+  let syncing = false;    // a load/save round-trip is in flight
 
-  function todayStr(){ return new Date().toISOString().slice(0,10); }
+  function todayStr(){
+    const d = new Date();
+    const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${day}`;
+  }
   function daysBetween(a,b){ return Math.round((new Date(b) - new Date(a)) / DAY_MS); }
   function addDays(dateStr, n){
-    const d = new Date(dateStr + 'T00:00:00');
-    d.setDate(d.getDate() + n);
-    return d.toISOString().slice(0,10);
+    const [y,m,d] = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m-1, d));
+    dt.setUTCDate(dt.getUTCDate() + n);
+    return dt.toISOString().slice(0,10);
   }
   function uid(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
   function currentTrackCfg(){ return TRACKS[state.currentTrack]; }
 
-  async function loadState(){
+  function defaultState(){
+    return {
+      problems: [], activityDates: [], currentTrack:'dsa',
+      courseSettings: { dsa:{totalLessons:280,targetDate:''}, lld:{totalLessons:50,targetDate:''}, 'system-design':{totalLessons:30,targetDate:''} }
+    };
+  }
+
+  function normalizeState(parsed){
+    const s = Object.assign(defaultState(), parsed);
+    if(!s.courseSettings) s.courseSettings = defaultState().courseSettings;
+    ['dsa','lld','system-design'].forEach(t => { if(!s.courseSettings[t]) s.courseSettings[t] = { totalLessons: TRACKS[t].defaultTotal, targetDate:'' }; });
+    // migrate legacy single-track entries (no track field) into dsa
+    s.problems.forEach(p => { if(!p.track) p.track = 'dsa'; });
+    return s;
+  }
+
+  function loadFromLocalStorage(){
     try{
       const raw = localStorage.getItem(STORAGE_KEY);
-      if(raw){
-        const parsed = JSON.parse(raw);
-        state = Object.assign({
-          problems: [], activityDates: [], currentTrack:'dsa',
-          courseSettings: { dsa:{totalLessons:280,targetDate:''}, lld:{totalLessons:50,targetDate:''}, 'system-design':{totalLessons:30,targetDate:''} }
-        }, parsed);
-        if(!state.courseSettings) state.courseSettings = { dsa:{totalLessons:280,targetDate:''}, lld:{totalLessons:50,targetDate:''}, 'system-design':{totalLessons:30,targetDate:''} };
-        ['dsa','lld','system-design'].forEach(t => { if(!state.courseSettings[t]) state.courseSettings[t] = { totalLessons: TRACKS[t].defaultTotal, targetDate:'' }; });
-        // migrate legacy single-track entries (no track field) into dsa
-        state.problems.forEach(p => { if(!p.track) p.track = 'dsa'; });
+      if(raw) state = normalizeState(JSON.parse(raw));
+    }catch(e){
+      console.log('No existing local state found, starting fresh.', e);
+    }
+  }
+
+  async function loadState(){
+    loadFromLocalStorage();
+    ready = true;
+
+    try{
+      const res = await fetch(`${API_BASE}/state`, {
+        headers: { 'x-auth-token': AUTH_TOKEN }
+      });
+      if(res.ok){
+        stateVersion = parseInt(res.headers.get('x-state-version'), 10) || 0;
+        const body = await res.json();
+        if(body){
+          state = normalizeState(body);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+      }else{
+        console.warn('Load from API failed, using local cache.', res.status);
       }
     }catch(e){
-      console.log('No existing state found, starting fresh.', e);
+      console.warn('Load from API failed, using local cache.', e);
     }
-    ready = true;
+  }
+
+  function newerEntry(a, b){
+    if((a.reviewCount||0) !== (b.reviewCount||0)) return (a.reviewCount||0) > (b.reviewCount||0) ? a : b;
+    if((a.lastReview||'') !== (b.lastReview||'')) return (a.lastReview||'') > (b.lastReview||'') ? a : b;
+    if((a.reps||[]).length !== (b.reps||[]).length) return (a.reps||[]).length > (b.reps||[]).length ? a : b;
+    return a;
+  }
+
+  function mergeServerState(server){
+    // Union problems by id; when both sides have an entry, keep whichever has
+    // more review history. A problem deleted on one device while another
+    // device still holds it will reappear — acceptable here vs. silently
+    // losing review data. currentTrack/courseSettings: local wins (cosmetic).
+    const merged = new Map();
+    (server.problems||[]).forEach(p => merged.set(p.id, p));
+    state.problems.forEach(p => {
+      const other = merged.get(p.id);
+      merged.set(p.id, other ? newerEntry(p, other) : p);
+    });
+    state.problems = Array.from(merged.values());
+    state.activityDates = Array.from(new Set([...(server.activityDates||[]), ...state.activityDates])).sort();
   }
 
   async function saveState(){
     try{
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }catch(e){
-      console.error('Storage save failed', e);
-      showFormMsg('Could not save — your browser may be blocking local storage.', true);
+      console.error('Local storage save failed', e);
+      showFormMsg('Could not save locally — your browser may be blocking local storage.', true);
+    }
+
+    syncing = true;
+    try{
+      for(let attempt = 0; attempt < 3; attempt++){
+        const res = await fetch(`${API_BASE}/state`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-auth-token': AUTH_TOKEN },
+          body: JSON.stringify({ baseVersion: stateVersion, data: state })
+        });
+        if(res.ok){
+          const body = await res.json();
+          stateVersion = body.version || stateVersion + 1;
+          dirty = false;
+          return;
+        }
+        if(res.status === 409){
+          // Another device saved since we last loaded: merge its state into
+          // ours, adopt its version, and retry the save.
+          const conflict = await res.json();
+          stateVersion = conflict.version || 0;
+          if(conflict.data) mergeServerState(normalizeState(conflict.data));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          render();
+          continue;
+        }
+        break; // non-retryable failure
+      }
+      dirty = true;
+      console.warn('Save to API failed, kept in local cache only.');
+      showFormMsg('Saved locally, but sync to server failed — will retry on next save.', true);
+    }catch(e){
+      dirty = true;
+      console.warn('Save to API failed, kept in local cache only.', e);
+      showFormMsg('Saved locally, but sync to server failed — will retry on next save.', true);
+    }finally{
+      syncing = false;
     }
   }
+
+  async function refreshFromServer(){
+    // On tab focus: push unsynced local changes, otherwise pull whatever a
+    // newer save from another device left on the server.
+    if(document.hidden || syncing) return;
+    if(dirty){ await saveState(); render(); return; }
+    syncing = true;
+    try{
+      const res = await fetch(`${API_BASE}/state`, {
+        headers: { 'x-auth-token': AUTH_TOKEN }
+      });
+      if(!res.ok) return;
+      const version = parseInt(res.headers.get('x-state-version'), 10) || 0;
+      if(version === stateVersion) return;
+      const body = await res.json();
+      if(!body) return;
+      state = normalizeState(body);
+      stateVersion = version;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }catch(e){
+      // offline — keep local state
+    }finally{
+      syncing = false;
+    }
+  }
+  window.addEventListener('focus', refreshFromServer);
+  document.addEventListener('visibilitychange', refreshFromServer);
 
   function markActivityToday(){
     const t = todayStr();
@@ -566,6 +795,17 @@
     const set = new Set(state.activityDates);
     while(set.has(cursor)){ streak++; cursor = addDays(cursor, -1); }
     return streak;
+  }
+
+  function longestStreak(){
+    if(state.activityDates.length === 0) return 0;
+    const sorted = Array.from(new Set(state.activityDates)).sort();
+    let best = 1, run = 1;
+    for(let i=1;i<sorted.length;i++){
+      if(daysBetween(sorted[i-1], sorted[i]) === 1){ run++; } else { run = 1; }
+      if(run > best) best = run;
+    }
+    return best;
   }
 
   function trackProblems(){
@@ -653,9 +893,13 @@
       return `<div class="detail-list">${rows.join('')}</div>`;
     }
     if(p.type === 'concept'){
-      return p.notes ? `<div class="card-notes">${escapeHtml(p.notes)}</div>` : `<div class="card-notes">(no note saved)</div>`;
+      const rows = [];
+      if(p.source) rows.push(`<div class="drow"><span class="dlabel">Source</span>${escapeHtml(p.source)}</div>`);
+      rows.push(p.notes ? `<div class="card-notes">${escapeHtml(p.notes)}</div>` : `<div class="card-notes">(no note saved)</div>`);
+      return rows.join('');
     }
     const rows = [];
+    if(p.source) rows.push(`<div class="drow"><span class="dlabel">Source</span>${escapeHtml(p.source)}</div>`);
     if(p.pattern) rows.push(`<div class="drow"><span class="dlabel">Pattern</span>${escapeHtml(p.pattern)}</div>`);
     if(p.complexity) rows.push(`<div class="drow"><span class="dlabel">Complexity</span>${escapeHtml(p.complexity)}</div>`);
     if(p.newConcept) rows.push(`<div class="drow"><span class="dlabel">New concept</span>${escapeHtml(p.newConcept)}</div>`);
@@ -688,6 +932,10 @@
     renderProgress();
     renderPace();
     renderFormForTrack();
+    renderTrackCompare();
+    renderConsistency();
+    renderWeeklyRhythm();
+    renderReviewTrend();
   }
 
   function renderTrackRow(){
@@ -705,11 +953,9 @@
       btn.addEventListener('click', async () => {
         state.currentTrack = btn.dataset.track;
         revealedSet.clear();
-        editingId = null;
-        document.getElementById('editBanner').style.display = 'none';
-        document.getElementById('addBtn').textContent = 'Add to ledger';
-        await saveState();
+        if(editingId) cancelEdit();
         render();
+        await saveState();
       });
     });
   }
@@ -726,7 +972,7 @@
       return a.nextReview.localeCompare(b.nextReview);
     });
     const leechCount = due.filter(isLeech).length;
-    const banner = leechCount > 0 ? `<div class="leech-banner"><b>${leechCount} struggling item${leechCount>1?'s':''}</b> — hit "Again" ${LEECH_THRESHOLD}+ times in a row. More repetition alone probably won't fix these; go back to the source material before your next attempt.</div>` : '';
+    const banner = leechCount > 0 ? `<div class="leech-banner"><b>${leechCount} struggling item${leechCount>1?'s':''}</b> — hit "Forgot" ${LEECH_THRESHOLD}+ times in a row. More repetition alone probably won't fix these; go back to the source material before your next attempt.</div>` : '';
 
     c.innerHTML = banner + `<div class="due-grid">${due.map(p => {
       const revealed = revealedSet.has(p.id);
@@ -734,7 +980,7 @@
       <div class="card" data-id="${p.id}">
         <button class="card-del" data-del="${p.id}" title="Delete">✕</button>
         <div class="card-top">
-          <div class="card-title">${(p.type === 'concept' || p.track==='system-design') ? escapeHtml(p.title) : `<a href="${p.url || '#'}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>`}</div>
+          <div class="card-title">${(p.type === 'concept' || p.track==='system-design') ? escapeHtml(p.title) : `<a href="${escapeHtml(p.url) || '#'}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>`}</div>
         </div>
         <div class="tag-row">
           <span class="tag module">${escapeHtml(p.module || 'Uncategorized')}</span>
@@ -742,13 +988,13 @@
           ${isLeech(p) ? '<span class="tag leech">Struggling</span>' : ''}
         </div>
         ${revealed ? renderDetailBlock(p) : `<button class="reveal-btn" data-reveal="${p.id}">Recall it first, then tap to reveal</button>`}
-        <div class="decay-row">${decaySvg(p)}<span class="decay-label">rep ${p.reviewCount || 0}</span></div>
+        <div class="decay-row">${decaySvg(p)}<span class="decay-label">rep ${p.reviewCount || 0} · currently a ${p.interval||1}-day cycle</span></div>
         ${revealed ? `
         <div class="btn-row">
-          <button class="rate-btn again" data-rate="again" data-id="${p.id}">Again<span class="small">1d</span></button>
-          <button class="rate-btn hard" data-rate="hard" data-id="${p.id}">Hard<span class="small">${Math.max(1,Math.round((p.interval||1)*1.2))}d</span></button>
-          <button class="rate-btn good" data-rate="good" data-id="${p.id}">Good<span class="small">${Math.max(1,Math.round((p.interval||1)*(p.ease||2.5)))}d</span></button>
-          <button class="rate-btn easy" data-rate="easy" data-id="${p.id}">Easy<span class="small">${Math.max(1,Math.round((p.interval||1)*(p.ease||2.5)*1.3))}d</span></button>
+          <button class="rate-btn again" data-rate="again" data-id="${p.id}">Forgot<span class="small">1d</span></button>
+          <button class="rate-btn hard" data-rate="hard" data-id="${p.id}">Struggled<span class="small">${Math.min(90,Math.max(1,Math.round((p.interval||1)*1.2)))}d</span></button>
+          <button class="rate-btn good" data-rate="good" data-id="${p.id}">Got it<span class="small">${Math.min(90,Math.max(1,Math.round((p.interval||1)*(p.ease||2.5))))}d</span></button>
+          <button class="rate-btn easy" data-rate="easy" data-id="${p.id}">Nailed it<span class="small">${Math.min(90,Math.max(1,Math.round((p.interval||1)*(p.ease||2.5)*1.3)))}d</span></button>
         </div>` : ''}
       </div>
     `;}).join('')}</div>`;
@@ -773,7 +1019,7 @@
       const st = statusOf(p);
       const isLinkable = !(p.type === 'concept' || p.track === 'system-design');
       return `<tr>
-        <td>${isLinkable ? `<a href="${p.url||'#'}" target="_blank" rel="noopener" style="color:var(--ink); text-decoration:none; border-bottom:1px solid var(--line);">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</td>
+        <td>${isLinkable ? `<a href="${escapeHtml(p.url)||'#'}" target="_blank" rel="noopener" style="color:var(--ink); text-decoration:none; border-bottom:1px solid var(--line);">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</td>
         <td>${escapeHtml(p.module||'—')}</td>
         <td>${(p.type === 'concept' || p.track==='system-design') ? '<span class="tag concept">Concept</span>' : `<span class="tag ${diffTagClass(p.difficulty)}">${p.difficulty}</span>`}</td>
         <td>${p.reviewCount||0}</td>
@@ -795,6 +1041,110 @@
     const current = sel.value;
     sel.innerHTML = '<option value="">All modules</option>' + Array.from(modules).filter(m => trackProblems().some(p=>p.module===m)).map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
     sel.value = current;
+
+    if(cfg.moduleAsDropdown){
+      const modSel = document.getElementById('inModuleSelect');
+      const currentVal = modSel.value || document.getElementById('inModule').value;
+      modSel.innerHTML = Array.from(modules).map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+      modSel.value = currentVal && modules.has(currentVal) ? currentVal : Array.from(modules)[0] || '';
+      document.getElementById('inModule').value = modSel.value;
+    }
+  }
+
+  function renderTrackCompare(){
+    const wrap = document.getElementById('trackCompare');
+    const rows = Object.values(TRACKS).map(t => {
+      const items = state.problems.filter(p => p.track === t.key);
+      const total = items.length;
+      if(total === 0){
+        return `<div class="tc-row">
+          <div class="tc-head"><span class="tname">${t.label}</span><span class="tmeta">no entries yet</span></div>
+          <div class="tc-track"></div>
+        </div>`;
+      }
+      const due = items.filter(p => statusOf(p) === 'due').length;
+      const strong = items.filter(p => statusOf(p) === 'strong').length;
+      const upcoming = total - due - strong;
+      const duePct = (due/total*100).toFixed(1);
+      const upPct = (upcoming/total*100).toFixed(1);
+      const strongPct = (strong/total*100).toFixed(1);
+      return `<div class="tc-row">
+        <div class="tc-head"><span class="tname">${t.label}</span><span class="tmeta">${total} total · ${due} due · ${strong} strong</span></div>
+        <div class="tc-track">
+          <div class="tc-seg due" style="width:${duePct}%"></div>
+          <div class="tc-seg upcoming" style="width:${upPct}%"></div>
+          <div class="tc-seg strong" style="width:${strongPct}%"></div>
+        </div>
+      </div>`;
+    }).join('');
+    wrap.innerHTML = rows + `<div class="tc-legend">
+      <span><span class="dot" style="background:var(--red)"></span>Due</span>
+      <span><span class="dot" style="background:var(--amber)"></span>Upcoming</span>
+      <span><span class="dot" style="background:var(--teal)"></span>Strong</span>
+    </div>`;
+  }
+
+  function renderConsistency(){
+    const wrap = document.getElementById('consistencyBox');
+    const cur = computeStreak();
+    const best = longestStreak();
+    const thresholds = [7,14,30,60,100];
+    const pills = thresholds.map(t => `<span class="milestone-pill ${best>=t?'hit':''}">${t}d</span>`).join('');
+    wrap.innerHTML = `<div class="consistency-box">
+      <div class="cons-nums">
+        <div class="cn"><div class="v">${cur}</div><div class="l">Current streak</div></div>
+        <div class="cn"><div class="v">${best}</div><div class="l">Best streak</div></div>
+      </div>
+      <div class="milestone-row">${pills}</div>
+    </div>`;
+  }
+
+  function renderWeeklyRhythm(){
+    const wrap = document.getElementById('weeklyRhythm');
+    const dayNames = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    const counts = [0,0,0,0,0,0,0];
+    const totals = [0,0,0,0,0,0,0];
+    const set = new Set(state.activityDates);
+    for(let i=0;i<84;i++){
+      const d = addDays(todayStr(), -i);
+      const jsDay = new Date(d+'T00:00:00').getDay(); // 0=Sun..6=Sat
+      const idx = jsDay === 0 ? 6 : jsDay - 1; // reindex to Mon=0..Sun=6
+      totals[idx]++;
+      if(set.has(d)) counts[idx]++;
+    }
+    wrap.innerHTML = `<div class="weekly-rhythm">${dayNames.map((name,idx) => {
+      const pct = totals[idx] > 0 ? Math.round((counts[idx]/totals[idx])*100) : 0;
+      return `<div class="wr-col">
+        <div class="wr-pct">${pct}%</div>
+        <div class="wr-bar-track"><div class="wr-bar-fill" style="height:${Math.max(pct,3)}%"></div></div>
+        <div class="wr-day">${name}</div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function renderReviewTrend(){
+    document.getElementById('trendLabel').textContent = currentTrackCfg().label + ' — reviews per day, last 28 days';
+    const wrap = document.getElementById('reviewTrend');
+    const days = [];
+    for(let i=27;i>=0;i--) days.push(addDays(todayStr(), -i));
+    const counts = days.map(d => {
+      let c = 0;
+      trackProblems().forEach(p => { (p.reps||[]).forEach(r => { if(r.date === d) c++; }); });
+      return c;
+    });
+    const max = Math.max(1, ...counts);
+    const w = 320, h = 70, barW = w/days.length;
+    const bars = counts.map((c,i) => {
+      const bh = (c/max) * (h-14);
+      const x = i*barW;
+      const y = h - bh;
+      return `<rect x="${(x+barW*0.15).toFixed(1)}" y="${y.toFixed(1)}" width="${(barW*0.7).toFixed(1)}" height="${Math.max(bh,1.5).toFixed(1)}" rx="1.5" fill="${c>0?'#3A7D6E':'#DCD6C8'}"></rect>`;
+    }).join('');
+    const totalReviews = counts.reduce((a,b)=>a+b,0);
+    wrap.innerHTML = `<div class="trend-box">
+      <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${bars}</svg>
+      <div class="decay-label" style="margin-top:6px;">${totalReviews} reviews in the last 28 days in this track</div>
+    </div>`;
   }
 
   function renderProgress(){
@@ -880,6 +1230,9 @@
     document.getElementById('trackNote').textContent = cfg.note;
     document.getElementById('inModule').placeholder = 'e.g. ' + cfg.defaultModules[0];
 
+    document.getElementById('moduleTextField').style.display = cfg.moduleAsDropdown ? 'none' : 'block';
+    document.getElementById('moduleSelectField').style.display = cfg.moduleAsDropdown ? 'block' : 'none';
+
     if(!cfg.allowConcept){
       // System Design: no type picker, no url/difficulty, custom field set only
       document.getElementById('typePicker').style.display = 'none';
@@ -895,6 +1248,12 @@
     document.getElementById('typePicker').style.display = 'flex';
     document.getElementById('sdDetailFields').style.display = 'none';
     document.getElementById('stdDetailFields').style.display = 'block';
+
+    document.getElementById('sourceField').style.display = cfg.showSource ? 'block' : 'none';
+    if(cfg.showSource){
+      document.getElementById('sourceLabel').textContent = cfg.sourceLabel;
+      document.getElementById('inSource').placeholder = cfg.sourcePh;
+    }
 
     document.getElementById('typeOptProblem').textContent = state.currentTrack === 'lld' ? 'Design Problem' : 'Problem';
     document.getElementById('urlLabel').textContent = cfg.urlLabel;
@@ -918,6 +1277,32 @@
     document.getElementById('titleLabel').textContent = isConcept ? cfg.titleLabelConcept : cfg.titleLabelProblem;
     document.getElementById('inTitle').placeholder = isConcept ? cfg.titlePhConcept : cfg.titlePhProblem;
   }
+
+  // ---------- LeetCode URL auto-fill ----------
+  function slugifyLeetCodeTitle(title){
+    return title
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+  }
+
+  let urlAutoFilled = true;
+  document.getElementById('inUrl').addEventListener('input', () => {
+    urlAutoFilled = document.getElementById('inUrl').value.trim() === '';
+  });
+  document.getElementById('inTitle').addEventListener('input', () => {
+    if(state.currentTrack !== 'dsa' || selectedType !== 'problem') return;
+    if(!urlAutoFilled) return;
+    const title = document.getElementById('inTitle').value.trim();
+    const urlInput = document.getElementById('inUrl');
+    if(!title){ urlInput.value = ''; urlAutoFilled = true; return; }
+    const slug = slugifyLeetCodeTitle(title);
+    urlInput.value = slug ? `https://leetcode.com/problems/${slug}/description/` : '';
+    urlAutoFilled = true;
+  });
 
   // ---------- Event wiring ----------
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -947,9 +1332,10 @@
   });
 
   function clearFormInputs(){
-    ['inTitle','inUrl','inModule','inNotes','inPattern','inComplexity','inNewConcept','inMistakes','inSdSource','inSdConcept','inSdTradeoff','inSdGotcha'].forEach(id => {
+    ['inTitle','inUrl','inModule','inSource','inNotes','inPattern','inComplexity','inNewConcept','inMistakes','inSdSource','inSdConcept','inSdTradeoff','inSdGotcha'].forEach(id => {
       document.getElementById(id).value = '';
     });
+    urlAutoFilled = true;
   }
 
   document.getElementById('addBtn').addEventListener('click', async () => {
@@ -962,7 +1348,7 @@
     if(!cfg.allowConcept){
       payload.type = 'concept';
       payload.url = ''; payload.difficulty = null; payload.notes = '';
-      payload.pattern=''; payload.complexity=''; payload.newConcept=''; payload.mistakes='';
+      payload.pattern=''; payload.complexity=''; payload.newConcept=''; payload.mistakes=''; payload.source='';
       payload.sdSource = document.getElementById('inSdSource').value.trim();
       payload.sdConcept = document.getElementById('inSdConcept').value.trim();
       payload.sdTradeoff = document.getElementById('inSdTradeoff').value.trim();
@@ -977,16 +1363,17 @@
       payload.complexity = isConcept ? '' : document.getElementById('inComplexity').value.trim();
       payload.newConcept = isConcept ? '' : document.getElementById('inNewConcept').value.trim();
       payload.mistakes = isConcept ? '' : document.getElementById('inMistakes').value.trim();
+      payload.source = cfg.showSource ? document.getElementById('inSource').value.trim() : '';
       payload.sdSource=''; payload.sdConcept=''; payload.sdTradeoff=''; payload.sdGotcha='';
     }
 
     if(editingId){
       const p = state.problems.find(x => x.id === editingId);
       if(p) Object.assign(p, payload);
-      await saveState();
       showFormMsg('Entry updated.');
       cancelEdit();
       render();
+      await saveState();
       return;
     }
 
@@ -998,10 +1385,12 @@
     }, payload);
     state.problems.push(p);
     markActivityToday();
-    await saveState();
+    // clear + render before the network save: a double-click then fails the
+    // empty-title guard instead of adding the entry twice
     clearFormInputs();
     showFormMsg('Added — first revision scheduled for tomorrow.');
     render();
+    await saveState();
   });
 
   document.getElementById('dueContainer').addEventListener('click', async (e) => {
@@ -1017,14 +1406,17 @@
         rate(p, rateBtn.dataset.rate);
         revealedSet.delete(p.id);
         markActivityToday();
-        await saveState();
+        // render before the (slow) network save so a double-tap can't
+        // re-apply the rating to an already-updated card
         render();
+        await saveState();
       }
     } else if(delBtn){
       state.problems = state.problems.filter(x => x.id !== delBtn.dataset.del);
       revealedSet.delete(delBtn.dataset.del);
-      await saveState();
+      if(editingId === delBtn.dataset.del) cancelEdit();
       render();
+      await saveState();
     }
   });
 
@@ -1033,8 +1425,9 @@
     const editBtn = e.target.closest('[data-edit]');
     if(delBtn){
       state.problems = state.problems.filter(x => x.id !== delBtn.dataset.del);
-      await saveState();
+      if(editingId === delBtn.dataset.del) cancelEdit();
       render();
+      await saveState();
     } else if(editBtn){
       startEdit(editBtn.dataset.edit);
     }
@@ -1051,7 +1444,10 @@
 
     document.getElementById('inTitle').value = p.title || '';
     document.getElementById('inUrl').value = p.url || '';
+    urlAutoFilled = false;
     document.getElementById('inModule').value = p.module || '';
+    document.getElementById('inModuleSelect').value = p.module || '';
+    document.getElementById('inSource').value = p.source || '';
     document.getElementById('inNotes').value = p.notes || '';
     document.getElementById('inPattern').value = p.pattern || '';
     document.getElementById('inComplexity').value = p.complexity || '';
@@ -1084,16 +1480,19 @@
   document.getElementById('searchInput').addEventListener('input', renderAll);
   document.getElementById('filterModule').addEventListener('change', renderAll);
   document.getElementById('filterStatus').addEventListener('change', renderAll);
+  document.getElementById('inModuleSelect').addEventListener('change', (e) => {
+    document.getElementById('inModule').value = e.target.value;
+  });
 
   document.getElementById('paceTotalLessons').addEventListener('change', async (e) => {
     state.courseSettings[state.currentTrack].totalLessons = parseInt(e.target.value, 10) || currentTrackCfg().defaultTotal;
-    await saveState();
     renderPace();
+    await saveState();
   });
   document.getElementById('paceTargetDate').addEventListener('change', async (e) => {
     state.courseSettings[state.currentTrack].targetDate = e.target.value;
-    await saveState();
     renderPace();
+    await saveState();
   });
 
   document.getElementById('exportBtn').addEventListener('click', () => {
@@ -1127,9 +1526,12 @@
             problems: [], activityDates: [], currentTrack:'dsa',
             courseSettings: { dsa:{totalLessons:280,targetDate:''}, lld:{totalLessons:50,targetDate:''}, 'system-design':{totalLessons:30,targetDate:''} }
           }, parsed);
+          if(!state.courseSettings) state.courseSettings = {};
+          ['dsa','lld','system-design'].forEach(t => { if(!state.courseSettings[t]) state.courseSettings[t] = { totalLessons: TRACKS[t].defaultTotal, targetDate:'' }; });
+          if(!TRACKS[state.currentTrack]) state.currentTrack = 'dsa';
           state.problems.forEach(p => { if(!p.track) p.track = 'dsa'; });
-          await saveState();
           render();
+          await saveState();
         }
       }catch(err){
         alert('Could not read that file — make sure it\'s a backup exported from this tool.');
@@ -1145,8 +1547,8 @@
         problems: [], activityDates: [], currentTrack:'dsa',
         courseSettings: { dsa:{totalLessons:280,targetDate:''}, lld:{totalLessons:50,targetDate:''}, 'system-design':{totalLessons:30,targetDate:''} }
       };
-      await saveState();
       render();
+      await saveState();
     }
   });
 
